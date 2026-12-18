@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gleichschritt ohne Vorsprung</title>
+<meta name="description" content="Raumfahrtaktien bewegen sich oft gemeinsam mit Rocket Lab. Verraten sie deshalb, wohin sich die Aktie am nächsten Tag bewegt? Eine Datenanalyse mit VAR, XGBoost und Moirai an 783 Prognosetagen.">
+<meta name="author" content="Livio Prosdocimo, Elias Bertschinger">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="de_CH">
+<meta property="og:title" content="Gleichschritt ohne Vorsprung">
+<meta property="og:description" content="Raumfahrtaktien bewegen sich am selben Tag mit Rocket Lab. Einen messbaren Vorteil für die Prognose des nächsten Tages finden wir nicht. Eine Datenanalyse an 783 Prognosetagen.">
+<meta property="og:image" content="assets/images/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kursverlauf von Rocket Lab 2023 bis 2026 mit dem Titel «Gleichschritt ohne Vorsprung»">
+<meta property="article:author" content="Livio Prosdocimo">
+<meta property="article:author" content="Elias Bertschinger">
+<meta property="article:published_time" content="2026-12-15">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/style.css">
+<script src="assets/data/blog-data.js" defer></script>
+<script src="assets/js/main.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Gleichschritt ohne Vorsprung",
+  "description": "Verbessern die Returns anderer Raumfahrtaktien die Prognose des nächsten Tagesreturns von Rocket Lab? Eine Datenanalyse mit VAR, XGBoost und Moirai.",
+  "inLanguage": "de-CH",
+  "datePublished": "2026-12-15",
+  "author": [
+    {"@type": "Person", "name": "Livio Prosdocimo"},
+    {"@type": "Person", "name": "Elias Bertschinger"}
+  ],
+  "publisher": {"@type": "CollegeOrUniversity", "name": "Fachhochschule Nordwestschweiz FHNW"}
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#text">Direkt zum Text</a>
+
+<nav class="toc" aria-label="Inhaltsverzeichnis">
+  <p class="toc__title">Inhalt</p>
+  <ol>
+    <li><a href="#text">Einleitung</a></li>
+    <li><a href="#daten">Die Daten</a></li>
+    <li><a href="#ziel">Das Ziel</a></li>
+    <li><a href="#zusammenhang">Der Zusammenhang</a></li>
+    <li><a href="#experiment">Das Experiment</a></li>
+    <li><a href="#prognosen">Die Prognosen</a></li>
+    <li><a href="#ergebnis">Das Ergebnis</a></li>
+    <li><a href="#test">Der Vergleich</a></li>
+    <li><a href="#richtung">Die Richtung</a></li>
+    <li><a href="#fazit">Fazit</a></li>
+    <li><a href="#erfahrungen">Erfahrungen</a></li>
+    <li><a href="#methodik">Methodik</a></li>
+    <li><a href="#quellen">Quellen</a></li>
+  </ol>
+</nav>
+
+
+<main id="text">
+<article>
+
+  <header class="hero">
+    <p class="kicker">Datenanalyse zu Raumfahrt und Börse</p>
+    <h1 class="hero__title">Gleichschritt ohne Vorsprung</h1>
+    <p class="hero__dek">Raumfahrtaktien steigen und fallen oft zusammen mit Rocket Lab. Helfen sie deshalb, den Return von Rocket Lab am nächsten Tag vorherzusagen? Wir haben es mit drei Prognosemodellen an 783 Handelstagen geprüft.</p>
+    <p class="byline">
+      <span>Von <strong>Livio Prosdocimo</strong> und <strong>Elias Bertschinger</strong></span>
+      <span>BSc Data Science, FHNW</span>
+      <span><time datetime="2026-12-15">15. Dezember 2026</time></span>
+      <span>Lesezeit rund 11 Minuten</span>
+    </p>
+    <figure class="figure figure--hero">
+      <div class="chart" data-chart="hero" role="img" aria-label="Liniendiagramm. Der Kurs von Rocket Lab stieg von 4.96 Dollar im Februar 2023 auf einen Höchststand von 150.23 Dollar im Mai 2026 und lag Ende September 2026 bei 69.68 Dollar."></div>
+      <figcaption>Bereinigter Schlusskurs von Rocket Lab (RKLB) in US-Dollar vom 14. Februar 2023 bis 30. September 2026. Daten von Yahoo Finance.</figcaption>
+    </figure>
+  </header>
+
+  <div class="prose">
+    <p class="lede">Rocket Lab ist die Firma hinter der Electron-Rakete. Ihre Aktie kostete Mitte Februar 2023 knapp 5 Dollar. Im Mai 2026 erreichte sie mit gut 150 Dollar ihren Höchststand, Ende September 2026 lag sie bei knapp 70 Dollar. Der Weg dorthin verlief alles andere als ruhig, und oft bewegte sich die Aktie zusammen mit anderen Raumfahrtwerten.</p>
+    <p>Ein Beispiel ist der 21. Januar 2025. An diesem Tag gewann Rocket Lab 30 Prozent, so viel wie an keinem anderen Tag zwischen Februar 2023 und Ende 2025. Redwire stieg am selben Tag sogar um 51 Prozent, und auch die übrigen Raumfahrtwerte legten stark zu. Die beiden Indexfonds für den Gesamtmarkt bewegten sich dagegen kaum.</p>
+  </div>
+
+  <figure class="figure figure--wide" id="fig-lede">
+    <h3 class="figure__title">Ein Tag, an dem sich die ganze Branche bewegte, und der Tag danach</h3>
+    <p class="figure__sub">Kursveränderung gegenüber dem Vortag in Prozent</p>
+    <div class="switch" role="group" aria-label="Handelstag wählen" data-switch="lede">
+      <button type="button" class="switch__btn" data-value="same" aria-pressed="true">Dienstag, 21. Januar 2025</button>
+      <button type="button" class="switch__btn" data-value="after" aria-pressed="false">Mittwoch, 22. Januar 2025</button>
+    </div>
+    <div class="chart" data-chart="lede" role="img" aria-live="polite" aria-label="Balkendiagramm. Am 21. Januar 2025 stiegen Redwire um 51 Prozent, Rocket Lab um 30, Intuitive Machines um 24, Planet Labs um 22 und AST SpaceMobile um 11 Prozent, die Marktfonds um weniger als 1 Prozent. Am 22. Januar fielen alle fünf Raumfahrtaktien, Rocket Lab um 5.3 Prozent."></div>
+    <figcaption>Gewöhnliche Kursveränderung auf Basis der bereinigten Schlusskurse. SPY und QQQ sind Indexfonds auf den S&amp;P 500 und den Nasdaq-100.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>Am nächsten Handelstag fielen alle fünf Raumfahrtaktien, Rocket Lab um gut 5 Prozent. Wer am Abend des 21. Januar auf weitere Gewinne gesetzt hätte, hätte falsch gelegen. Ein einzelner Tag beweist nichts. Er zeigt aber die Frage, um die es in unserem Projekt geht. Raumfahrtaktien bewegen sich oft gemeinsam. Sagt eine Bewegung der Branche heute etwas darüber aus, was Rocket Lab morgen tut?</p>
+  </div>
+
+  <div class="question" role="note" aria-label="Forschungsfrage">
+    <p class="question__label">Forschungsfrage</p>
+    <p class="question__text">Können die vergangenen Returns anderer Raumfahrtaktien die Prognose des nächsten Tagesreturns von Rocket Lab verbessern, wenn ein Modell die Vergangenheit von Rocket Lab und des Gesamtmarkts bereits kennt?</p>
+  </div>
+
+  <div class="prose">
+    <p>Die Idee dahinter ist nicht abwegig. Wenn Anlegerinnen und Anleger unterschiedlich schnell auf Neuigkeiten aus der Branche reagieren, könnte ein Kurssprung bei Redwire heute einen Nachzügler bei Rocket Lab morgen ankündigen. Wäre das so, müsste es sich in den Kursdaten zeigen.</p>
+  </div>
+
+  <!-- ============================================================ -->
+  <section class="section" id="daten" aria-labelledby="h-daten">
+    <div class="prose">
+      <p class="section__kicker">Die Daten</p>
+      <h2 id="h-daten">Sieben Titel von 2023 bis 2026</h2>
+      <p>Wir haben die täglichen Schlusskurse von sieben Titeln ausgewertet, vom 15. Februar 2023 bis zum 30. September 2026. Das sind 909 Handelstage. Neben Rocket Lab sind es vier weitere Raumfahrtfirmen und zwei Indexfonds, die den Gesamtmarkt abbilden.</p>
+    </div>
+
+    <div class="tickers" role="list">
+      <div class="ticker" role="listitem"><span class="key key--rklb" aria-hidden="true"></span><b>RKLB</b><span class="ticker__name">Rocket Lab</span><span class="ticker__role">Zielaktie, Raketenstarts und Satelliten</span></div>
+      <div class="ticker" role="listitem"><span class="key key--space" aria-hidden="true"></span><b>RDW</b><span class="ticker__name">Redwire</span><span class="ticker__role">Bauteile und Infrastruktur für die Raumfahrt</span></div>
+      <div class="ticker" role="listitem"><span class="key key--space" aria-hidden="true"></span><b>PL</b><span class="ticker__name">Planet Labs</span><span class="ticker__role">Erdbeobachtung mit Satelliten</span></div>
+      <div class="ticker" role="listitem"><span class="key key--space" aria-hidden="true"></span><b>LUNR</b><span class="ticker__name">Intuitive Machines</span><span class="ticker__role">Mondlandefähren</span></div>
+      <div class="ticker" role="listitem"><span class="key key--space" aria-hidden="true"></span><b>ASTS</b><span class="ticker__name">AST SpaceMobile</span><span class="ticker__role">Mobilfunk über Satelliten</span></div>
+      <div class="ticker" role="listitem"><span class="key key--market" aria-hidden="true"></span><b>SPY</b><span class="ticker__name">SPDR S&amp;P 500 ETF</span><span class="ticker__role">Gesamtmarkt, 500 grosse US-Firmen</span></div>
+      <div class="ticker" role="listitem"><span class="key key--market" aria-hidden="true"></span><b>QQQ</b><span class="ticker__name">Invesco QQQ</span><span class="ticker__role">Nasdaq-100, stark technologielastig</span></div>
+    </div>
+
+    <figure class="figure figure--wide" id="fig-multiples">
+      <h3 class="figure__title">Die Raumfahrtwerte schwanken viel stärker als der Gesamtmarkt</h3>
+      <p class="figure__sub">Wertentwicklung seit dem 14. Februar 2023 mit Startwert 1, logarithmische Skala. Klicken Sie auf einen Namen, um diesen Titel hervorzuheben</p>
+      <div class="legend legend--interactive" data-legend="multiples" role="group" aria-label="Titel hervorheben"></div>
+      <div class="chart" data-chart="multiples" role="img" aria-label="Liniendiagramm mit sieben Titeln auf logarithmischer Skala. Ende September 2026 lag Rocket Lab beim 14-Fachen des Startwerts, AST SpaceMobile beim 9.5-Fachen, Redwire beim 4.1-Fachen, Planet Labs beim 3.6-Fachen und Intuitive Machines beim 1.4-Fachen. Die Marktfonds verlaufen deutlich ruhiger, QQQ endet beim 2.5-Fachen, SPY beim 1.9-Fachen."></div>
+      <figcaption>Auf der logarithmischen Achse entspricht der gleiche Abstand immer der gleichen prozentualen Veränderung. Grau hinterlegt ist der Testzeitraum, den wir erst ausgewertet haben, als Modelle und Einstellungen feststanden.</figcaption>
+    </figure>
+
+    <div class="prose">
+      <p>Die Raumfahrtfirmen sind erst zwischen 2019 und 2021 an die Börse gekommen, die meisten über einen SPAC, also eine bereits kotierte Mantelgesellschaft. Unsere Analyse beginnt erst Mitte Februar 2023. Bei Intuitive Machines stand vorher noch die Mantelgesellschaft hinter dem Börsenkürzel, die Firma selbst wird erst seit dem 14. Februar 2023 gehandelt. Die Kurse davor sagen nichts über eine Raumfahrtfirma aus.</p>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="section" id="ziel" aria-labelledby="h-ziel">
+    <div class="prose">
+      <p class="section__kicker">Das Ziel</p>
+      <h2 id="h-ziel">Vorhergesagt wird der Tagesreturn</h2>
+      <p>Unsere Modelle sagen nicht den Kurs voraus, sondern seine Veränderung bis zum nächsten Handelstag, den Tagesreturn. Der Kurs von morgen liegt fast immer nahe beim Kurs von heute. Ein Modell, das Kurse vorhersagt, sähe deshalb immer gut aus, auch wenn es nichts weiss. Interessant ist nur, ob es morgen hinauf- oder hinuntergeht und wie stark.</p>
+    </div>
+
+    <figure class="figure figure--wide" id="fig-returns">
+      <h3 class="figure__title">Der Kurs hat sich vervierzehnfacht, trotzdem war Rocket Lab nur an 51 Prozent der Tage im Plus</h3>
+      <p class="figure__sub">Tagesreturn von Rocket Lab (Log-Return in Prozent), jeder Strich ein Handelstag</p>
+      <div class="chart" data-chart="returns" role="img" aria-label="Säulendiagramm der 909 Tagesreturns von Rocket Lab. Die Werte schwanken ohne Trend um null, meist zwischen minus 10 und plus 10 Prozent, mit ruhigen und unruhigen Phasen. Die grössten Ausschläge erreichen knapp 30 Prozent."></div>
+      <figcaption>Februar 2023 bis September 2026. Grau hinterlegt ist der Testzeitraum.</figcaption>
+    </figure>
+
+    <div class="prose">
+      <p>Der Kurs von Rocket Lab ist von 4.96 auf 69.68 Dollar gestiegen. Trotzdem war der Return nur an 51.2 Prozent der Tage positiv, und im Durchschnitt hat sich die Aktie pro Tag um 3.7 Prozent bewegt. Der Aufwärtstrend steckt im Return nur als kleiner positiver Mittelwert. Die täglichen Schwankungen sind viel grösser.</p>
+
+      <details class="deep">
+        <summary>Mehr zu Log-Returns</summary>
+        <div class="deep__body">
+          <p>Wir messen die Tagesbewegung als Log-Return, also als natürlichen Logarithmus des Verhältnisses von heutigem zu gestrigem Schlusskurs, <span class="formula">r<sub>t</sub> = ln(P<sub>t</sub> / P<sub>t−1</sub>)</span>. Für kleine Bewegungen ist das praktisch dasselbe wie die prozentuale Veränderung. Ein Log-Return von 0.03 entspricht etwa 3 Prozent.</p>
+          <p>Bei grossen Sprüngen gehen die beiden Masse auseinander. Intuitive Machines stieg am 16. Februar 2023 um 251 Prozent, der Log-Return beträgt 1.26. Log-Returns lassen sich über mehrere Tage addieren. In den Grafiken zeigen wir Log-Returns in Prozent, im Text bei einzelnen Tagen die gewöhnliche Kursveränderung.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="section" id="zusammenhang" aria-labelledby="h-zusammenhang">
+    <div class="prose">
+      <p class="section__kicker">Der Zusammenhang</p>
+      <h2 id="h-zusammenhang">Am selben Tag ja, am nächsten Tag nicht messbar</h2>
+      <p>Bevor wir Prognosemodelle gebaut haben, haben wir im Entwicklungszeitraum geprüft, ob es den vermuteten Vorlauf überhaupt gibt. Die folgende Grafik zeigt jeden Handelstag als Punkt. Links steht der Return von Redwire gegen den Return von Rocket Lab am selben Tag, rechts gegen den Return von Rocket Lab am nächsten Handelstag. Redwire ist der Titel mit der stärksten Korrelation am selben Tag.</p>
+    </div>
+
+    <figure class="figure figure--wide" id="fig-scatter">
+      <h3 class="figure__title">Redwire und Rocket Lab am selben Tag und am nächsten Tag</h3>
+      <p class="figure__sub">Tagesreturn von Redwire (waagrecht) und Rocket Lab (senkrecht) in Prozent, jeder Punkt ein Handelstag</p>
+      <div class="chart" data-chart="scatter" role="img" aria-label="Zwei Streudiagramme mit gleichen Achsen. Links, am selben Tag, bilden die Punkte eine schräg ansteigende Wolke, Korrelation 0.52. Rechts, Rocket Lab am nächsten Handelstag, ist die Wolke rund, Korrelation minus 0.03."></div>
+      <figcaption>Entwicklungszeitraum, 15. Februar 2023 bis 30. Dezember 2025 (721 Tage). Log-Returns. Wenige Tage mit Bewegungen über 20 Prozent liegen ausserhalb des Ausschnitts und sind am Rand als Dreieck markiert. Die Linie zeigt den linearen Trend.</figcaption>
+    </figure>
+
+    <div class="prose">
+      <p>Links bilden die Punkte eine schräge Wolke. Steigt Redwire, steigt Rocket Lab am selben Tag meistens mit. Die Korrelation liegt bei 0.52. Rechts ist die Wolke rund, die Korrelation liegt bei −0.03.</p>
+      <p>Für eine Prognose ist nur die rechte Seite nutzbar. Wer den Return von Rocket Lab für morgen vorhersagen will, kennt die Returns der anderen Titel von morgen noch nicht. Die Kreuzkorrelation prüft dasselbe für alle sechs Titel und für Verzögerungen bis zehn Handelstage.</p>
+    </div>
+
+    <figure class="figure figure--wide" id="fig-corr">
+      <h3 class="figure__title">Bei allen sechs Titeln ist der Zusammenhang nach einem Tag nicht mehr messbar</h3>
+      <p class="figure__sub">Korrelation mit dem Tagesreturn von Rocket Lab am selben Tag und mit 1 bis 10 Handelstagen Verzögerung</p>
+      <div class="chart" data-chart="corr" role="img" aria-label="Punktdiagramm für sechs Titel. Am selben Tag liegen die Korrelationen mit Rocket Lab zwischen 0.25 und 0.52. Mit einem bis zehn Tagen Verzögerung liegen alle 60 Werte zwischen minus 0.05 und 0.05 und damit innerhalb des Zufallsbereichs."></div>
+      <figcaption>Entwicklungszeitraum (721 Tage). Der graue Bereich zeigt, wie weit eine Korrelation rein zufällig von null abweichen kann (±0.073, 95 Prozent).</figcaption>
+    </figure>
+
+    <div class="prose">
+      <p>Am selben Tag liegen die Korrelationen zwischen 0.25 für Intuitive Machines und 0.52 für Redwire. Ab einem Tag Verzögerung liegen sie zwischen −0.05 und 0.05. Keiner der 60 verzögerten Werte liegt ausserhalb des Zufallsbereichs, obwohl selbst bei reinem Rauschen etwa drei zu erwarten wären.</p>
+      <p>Der Granger-Test kommt zum selben Schluss. Er prüft, ob die Vergangenheit einer Zeitreihe die Prognose einer anderen verbessert. Wir haben die vier Raumfahrtaktien gemeinsam getestet, während Rocket Lab und der Gesamtmarkt bereits im Modell waren. Die Raumfahrtaktien tragen nichts Messbares bei (<span class="nowrap">p = 0.92</span>).<a class="fnref" href="#fn-p" id="fnref-p" aria-describedby="fn-label">1</a></p>
+      <p>Woher der Gleichlauf am selben Tag kommt, haben wir nicht untersucht. Naheliegend ist, dass Anlegerinnen und Anleger auf Nachrichten reagieren, die die ganze Branche betreffen. Eine Korrelation sagt aber nichts darüber, was Ursache und was Wirkung ist.</p>
+
+      <details class="deep">
+        <summary>Mehr zu den Granger-Tests und zur Autokorrelation von Rocket Lab</summary>
+        <div class="deep__body">
+          <p><strong>120 Einzeltests.</strong> Wir haben jeden der sechs Titel einzeln mit 1 bis 20 Verzögerungstagen getestet. Keiner der 120 p-Werte lag unter 0.05, obwohl rein zufällig etwa sechs solche Werte zu erwarten wären. Der kleinste gehörte zu Planet Labs mit 14 Verzögerungstagen (p = 0.064). Nach der Holm-Korrektur für viele Tests liegen alle p-Werte bei 1.</p>
+          <p><strong>Gemeinsamer Test.</strong> In einem VAR mit allen sieben Titeln tragen die vier Raumfahrtaktien zusammen nichts Messbares zur Gleichung von Rocket Lab bei, weder mit einem Verzögerungstag (F = 0.23, p = 0.92) noch mit zwei (F = 0.73, p = 0.67).</p>
+          <p><strong>Granger heisst nicht Ursache.</strong> «Granger-kausal» bedeutet nur, dass eine Reihe bei der Prognose einer anderen hilft. Über Ursache und Wirkung sagt der Test nichts.</p>
+          <p><strong>Autokorrelation.</strong> Auch der eigene Return vom Vortag sagt bei Rocket Lab praktisch nichts über den Return von heute aus (Autokorrelation −0.008, Ljung-Box-Test über zehn Verzögerungen p = 0.74). Bei den quadrierten Returns findet derselbe Test einen Zusammenhang (p = 0.031). Auf einen grossen Ausschlag folgt eher wieder ein grosser, die Richtung bleibt aber offen. Das nennt man Volatilitäts-Clustering.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="section" id="experiment" aria-labelledby="h-experiment">
+    <div class="prose">
+      <p class="section__kicker">Das Experiment</p>
+      <h2 id="h-experiment">Zwei Eingabevarianten im Vergleich</h2>
+      <p>Korrelationen und Granger-Tests erfassen nur lineare Zusammenhänge. Deshalb haben wir die Frage zusätzlich mit drei unterschiedlichen Prognosemodellen geprüft, darunter auch Modelle, die nichtlineare Muster finden können.</p>
+      <p>Jedes Modell bekommt einmal nur die vergangenen Returns von Rocket Lab und der beiden Marktfonds. Diese Variante nennen wir <span class="tag"><span class="key key--market" aria-hidden="true"></span>Market</span>. Ein zweites Mal bekommt es zusätzlich die vier Raumfahrtaktien. Diese Variante heisst <span class="tag"><span class="key key--space" aria-hidden="true"></span>Market + Space</span>. Modell, Einstellungen und Prognosetage bleiben gleich. Ist die zweite Variante genauer, liegt das an den Raumfahrtaktien.</p>
+    </div>
+
+    <figure class="figure figure--wide setup" id="fig-setup">
+      <h3 class="figure__title">So ist der Vergleich aufgebaut</h3>
+      <div class="setup__grid">
+        <div class="setup__col">
+          <p class="setup__head">Eingaben bis zum Vortag</p>
+          <div class="setup__input setup__input--market">
+            <span class="setup__label"><span class="key key--market" aria-hidden="true"></span>Market</span>
+            <span class="setup__chips"><span>RKLB</span><span>SPY</span><span>QQQ</span></span>
+          </div>
+          <div class="setup__input setup__input--space">
+            <span class="setup__label"><span class="key key--space" aria-hidden="true"></span>Market + Space</span>
+            <span class="setup__chips"><span>RKLB</span><span>SPY</span><span>QQQ</span><span class="is-space">RDW</span><span class="is-space">PL</span><span class="is-space">LUNR</span><span class="is-space">ASTS</span></span>
+          </div>
+        </div>
+        <div class="setup__arrow" aria-hidden="true"></div>
+        <div class="setup__col">
+          <p class="setup__head">Drei Modelle, je zwei Fenster</p>
+          <ul class="setup__models">
+            <li><b>VAR</b> klassische Statistik</li>
+            <li><b>XGBoost</b> maschinelles Lernen</li>
+            <li><b>Moirai</b> vortrainiertes Zeitreihenmodell</li>
+          </ul>
+          <p class="setup__note">Fenster mit der ganzen Vorgeschichte oder den letzten 42 Tagen</p>
+        </div>
+        <div class="setup__arrow" aria-hidden="true"></div>
+        <div class="setup__col">
+          <p class="setup__head">Prognose und Vergleich</p>
+          <p class="setup__out">Tagesreturn von Rocket Lab</p>
+          <p class="setup__note">Verglichen mit <b>Zero Return</b> (Prognose null) und paarweise Market gegen Market&nbsp;+&nbsp;Space</p>
+        </div>
+      </div>
+      <figcaption>Schematische Darstellung des Versuchsaufbaus, keine Daten. Insgesamt 12 Modellläufe plus zwei einfache Vergleichsregeln.</figcaption>
+    </figure>
+
+    <div class="prose">
+      <h3 class="subhead">Die Modelle</h3>
+      <dl class="models">
+        <div>
+          <dt>Zero Return</dt>
+          <dd>Sagt jeden Tag einen Return von null voraus, also einen unveränderten Kurs. An dieser einfachen Regel müssen sich alle Modelle messen.</dd>
+        </div>
+        <div>
+          <dt>VAR</dt>
+          <dd>Ein klassisches Statistikmodell (vektorautoregressives Modell). Die Prognose ist eine gewichtete Summe der Returns vom Vortag aller Eingabetitel plus eine Konstante. An jedem Prognosetag entscheidet ein Informationskriterium (AIC), ob das Modell den Vortag überhaupt verwendet.</dd>
+        </div>
+        <div>
+          <dt>XGBoost</dt>
+          <dd>Ein Verfahren des maschinellen Lernens aus vielen kleinen Entscheidungsbäumen. Es kann auch Zusammenhänge finden, die nicht linear sind.</dd>
+        </div>
+        <div>
+          <dt>Moirai</dt>
+          <dd>Ein vortrainiertes Zeitreihenmodell von Salesforce. Es wurde auf rund 27 Milliarden Beobachtungen aus Bereichen wie Energie, Verkehr, Wetter und Wirtschaft trainiert. Wir verwenden es zero-shot. Es lernt nichts aus unseren Daten, sondern bekommt die bisherigen Returns als Kontext und gibt daraus eine Prognose für den nächsten Tag aus.</dd>
+        </div>
+      </dl>
+
+      <p>Bei Aktien ist die Prognose null eine harte Messlatte. Der mittlere Return von Rocket Lab ist im Vergleich zur typischen Tagesbewegung so klein, dass ein Modell schon viel richtig machen muss, um näher am tatsächlichen Return zu liegen als null.</p>
+
+      <h3 class="subhead">Jeden Tag ein neues Modell</h3>
+      <p>Damit kein Modell aus der Zukunft lernt, haben wir jede Prognose so erstellt, als stünden wir am Abend vor dem nächsten Handelstag. Für jeden der 783 Prognosetage wird jedes Modell neu trainiert, nur mit Daten bis zum Vortag. Dieses Vorgehen heisst Walk-forward-Validierung.</p>
+      <p>Dabei haben wir zwei Fenster verglichen. Mit dem wachsenden Fenster (Expanding) lernt ein Modell aus der gesamten bisherigen Geschichte. Mit dem gleitenden Fenster (Moving) lernt es nur aus den letzten 42 Handelstagen. So kann es sich an ruhige und unruhige Phasen anpassen, hat dafür aber weniger Daten.</p>
+    </div>
+
+    <figure class="figure figure--wide" id="fig-walk">
+      <h3 class="figure__title">Was ein Modell an einem bestimmten Tag wissen darf</h3>
+      <p class="figure__sub">Bewegen Sie den Regler, um einen Prognosetag zu wählen</p>
+      <div class="walk" data-walk>
+        <div class="walk__controls">
+          <label for="walk-range" class="walk__label">Prognosetag</label>
+          <input type="range" id="walk-range" min="0" max="782" step="1" value="300" aria-describedby="walk-readout">
+          <output id="walk-readout" class="walk__readout" for="walk-range" aria-live="polite"></output>
+        </div>
+        <div class="chart" data-chart="walk" role="img" aria-label="Zeitleiste von Februar 2023 bis September 2026 mit Starthistorie, Entwicklungszeitraum und Testzeitraum. Für den gewählten Prognosetag zeigen zwei Balken die Trainingsdaten des wachsenden und des gleitenden Fensters."></div>
+      </div>
+      <figcaption>Die ersten 126 Handelstage dienen nur als Starthistorie. Prognostiziert werden 595 Tage im Entwicklungszeitraum und 188 Tage im Testzeitraum.</figcaption>
+    </figure>
+
+    <div class="prose">
+      <p>Die letzten 188 Handelstage, vom 31. Dezember 2025 bis zum 30. September 2026, haben wir als Testzeitraum zurückgehalten. Die Modelle und ihre Einstellungen haben wir vorher festgelegt, anhand der 595 Prognosetage im Entwicklungszeitraum. Die wenigen Einstellungen von XGBoost haben wir nur mit der Variante Market gewählt, damit diese Wahl die Raumfahrtvariante nicht begünstigt.</p>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="section" id="prognosen" aria-labelledby="h-prognosen">
+    <div class="prose">
+      <p class="section__kicker">Die Prognosen</p>
+      <h2 id="h-prognosen">Wie die Prognosen aussehen</h2>
+      <p>Bevor wir die Genauigkeit vergleichen, schauen wir uns die Prognosen selbst an. Die Grafik zeigt die letzten 60 Handelstage des Entwicklungszeitraums. Die grauen Säulen sind die tatsächlichen Returns von Rocket Lab, die Linie ist die Prognose des jeweiligen Modells mit wachsendem Fenster.</p>
+    </div>
+
+    <figure class="figure figure--wide" id="fig-forecasts">
+      <h3 class="figure__title">VAR und XGBoost bleiben nahe bei null, Moirai schwankt stärker</h3>
+      <p class="figure__sub">Tatsächlicher Tagesreturn von Rocket Lab und Prognose in Prozent, wachsendes Fenster</p>
+      <div class="switch" role="group" aria-label="Eingabevariante wählen" data-switch="forecasts">
+        <button type="button" class="switch__btn" data-value="market" aria-pressed="true"><span class="key key--market" aria-hidden="true"></span>Market</button>
+        <button type="button" class="switch__btn" data-value="space" aria-pressed="false"><span class="key key--space" aria-hidden="true"></span>Market + Space</button>
+      </div>
+      <div class="chart" data-chart="forecasts" role="img" aria-live="polite" aria-label="Drei Diagramme mit gleicher Skala für VAR, XGBoost und Moirai, Oktober bis Dezember 2025. Die tatsächlichen Returns schwanken um mehrere Prozent. Die Prognosen von VAR und XGBoost liegen fast flach nahe null. Die Prognose von Moirai schwankt stärker und folgt der Bewegung des Vortags. Mit Market plus Space sehen die Prognosen fast gleich aus."></div>
+      <figcaption>Letzte 60 Tage des Entwicklungszeitraums, 6. Oktober bis 30. Dezember 2025. Log-Returns.</figcaption>
+    </figure>
+
+    <div class="prose">
+      <p>VAR und XGBoost bleiben fast flach in der Nähe von null. Ihre Prognosen schwanken im Entwicklungszeitraum nur um 0.17 beziehungsweise 0.43 Prozent, während die tatsächlichen Returns eine Standardabweichung von 5.0 Prozent haben. Beide Modelle haben aus den Daten gelernt, dass sich der nächste Tag kaum vorhersagen lässt. Das VAR mit wachsendem Fenster verwendet an allen 595 Entwicklungstagen den Vortag gar nicht und prognostiziert nur den bisherigen Mittelwert.</p>
+      <p>Moirai traut sich mehr. Seine Prognosen schwanken mit 1.6 Prozent fast viermal so stark wie die von XGBoost und folgen dem Return des Vortags (Korrelation 0.75). Weil der Return von gestern bei Rocket Lab praktisch nichts über den Return von heute aussagt, hängen die Prognosen von Moirai mit den tatsächlichen Returns praktisch nicht zusammen (Korrelation 0.02). Liegt die Richtung falsch, ist der Fehler einer grossen Prognose grösser als der Fehler der Prognose null.</p>
+      <p>Mit dem Umschalter sehen Sie die Prognosen mit Raumfahrtdaten. Sie sehen fast gleich aus. Beim VAR sind sie im Entwicklungszeitraum sogar identisch, weil das Modell in beiden Varianten nur den Mittelwert von Rocket Lab prognostiziert. Bei XGBoost korrelieren die Prognosen der beiden Varianten mit 0.66, bei Moirai mit 0.995.</p>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="section" id="ergebnis" aria-labelledby="h-ergebnis">
+    <div class="prose">
+      <p class="section__kicker">Das Ergebnis</p>
+      <h2 id="h-ergebnis">Kein Modell ist messbar genauer als die Prognose null</h2>
+      <p>Als Hauptmass verwenden wir den mittleren absoluten Fehler (MAE). Er gibt an, um wie viele Prozentpunkte eine Prognose im Durchschnitt danebenliegt. Die Prognose null lag im Testzeitraum im Schnitt 4.47 Prozentpunkte daneben, das beste Modell 4.46. Die Grafik zeigt für jedes Modell, um wie viel Prozent sein Fehler grösser oder kleiner ist als der Fehler der Prognose null.</p>
+    </div>
+
+    <figure class="figure figure--wide" id="fig-mae">
+      <h3 class="figure__title">Kein Modell ist spürbar genauer als die Prognose null</h3>
+      <p class="figure__sub">Mittlerer absoluter Fehler im Vergleich zu Zero Return, in Prozent. Links der Linie liegen Modelle, die genauer sind als null</p>
+      <div class="legend" aria-hidden="true"><span><span class="key key--market"></span>Market</span><span><span class="key key--space"></span>Market + Space</span></div>
+      <div class="chart" data-chart="mae" role="img" aria-label="Punktdiagramm in zwei Feldern, Entwicklung und Test, mit gleicher Skala. Kein Modelllauf liegt deutlich links der Nulllinie, die besten höchstens 0.3 Prozent links davon. Moirai liegt 6 bis 9 Prozent schlechter als null. Die Punkte für Market und Market plus Space liegen in jeder Zeile dicht beieinander."></div>
+      <figcaption>Ein Wert von +5 Prozent bedeutet, dass ein Modell im Durchschnitt 5 Prozent mehr Fehler macht als die Prognose null. Entwicklung 595 Tage, Test 188 Tage.</figcaption>
+      <details class="table-view"><summary>Zahlen zur Grafik</summary><div data-table="mae"></div></details>
+    </figure>
+
+    <div class="prose">
+      <p>Das beste Ergebnis im Test erzielte XGBoost mit wachsendem Fenster, mit 0.26 Prozent (Market) und 0.30 Prozent (Market + Space) weniger Fehler als die Null. Im Entwicklungszeitraum lag das VAR mit wachsendem Fenster um 0.09 Prozent vorne. Es prognostiziert aber nur den leicht positiven Mittelwert. Solche Unterschiede sind praktisch bedeutungslos, und ein Diebold-Mariano-Test gegen die Null findet bei keinem Modell einen signifikanten Vorsprung. Alle Modelle mit dem gleitenden 42-Tage-Fenster waren schlechter als die Null. Moirai war in jeder Variante um 6 bis 9 Prozent schlechter, und das ist auch nach der Holm-Korrektur signifikant.</p>
+      <p>Für unsere Frage zählt der Abstand zwischen den beiden Symbolen in jeder Zeile. Der blaue Punkt für Market und die grüne Raute für Market + Space liegen überall dicht beieinander. Welche Variante vorne liegt, wechselt zwischen Entwicklung und Test.</p>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="section" id="test" aria-labelledby="h-test">
+    <div class="prose">
+      <p class="section__kicker">Der Vergleich</p>
+      <h2 id="h-test">Market + Space ist nicht messbar besser als Market</h2>
+      <p>Um zu prüfen, ob die Raumfahrtaktien etwas beitragen, vergleichen wir für jedes Modell und jedes Fenster die Fehler beider Varianten Tag für Tag. Der Diebold-Mariano-Test prüft, ob der durchschnittliche Unterschied grösser ist, als es der Zufall erklären kann.</p>
+    </div>
+
+    <figure class="figure figure--wide" id="fig-dm">
+      <h3 class="figure__title">Bei keinem der sechs Vergleiche im Test ist ein Unterschied nachweisbar</h3>
+      <p class="figure__sub">Mittlere Differenz der absoluten Fehler, Market + Space minus Market, in Prozentpunkten, mit 95-Prozent-Konfidenzintervall. Links von null ist Market + Space besser</p>
+      <div class="chart" data-chart="dm" role="img" aria-label="Intervalldiagramm in zwei Feldern, Entwicklung und Test. Im Test schneiden alle sechs Intervalle die Nulllinie. In der Entwicklung liegt nur das Intervall von Moirai mit gleitendem Fenster knapp links der Null, mit einem p-Wert von 0.013, nach Holm-Korrektur 0.08."></div>
+      <figcaption>Ein Intervall, das die Nulllinie schneidet, ist mit «kein Unterschied» vereinbar. Konfidenzintervalle und p-Werte vor der Korrektur für mehrere Tests, Standardfehler nach Newey-West.</figcaption>
+      <details class="table-view"><summary>Zahlen zur Grafik</summary><div data-table="dm"></div></details>
+    </figure>
+
+    <div class="prose">
+      <p>Im Testzeitraum schneiden alle sechs Intervalle die Nulllinie, die p-Werte liegen zwischen 0.34 und 0.94. Kein Modell wird mit den Raumfahrtaktien messbar besser oder schlechter. Ein nicht signifikantes Ergebnis beweist allerdings nicht, dass es gar keinen Effekt gibt. 188 Testtage sind wenig, und einen sehr kleinen Vorteil könnten wir damit nicht nachweisen. Die Intervalle zeigen aber, wie gross er höchstens sein könnte. Mit wachsendem Fenster wäre das gut 1 Prozent des Fehlers der Prognose null, mit gleitendem Fenster bis 3.5 Prozent.</p>
+      <p>Weil Market + Space alle Eingaben von Market enthält, haben wir zusätzlich den Clark-West-Test gerechnet. Er ist für solche verschachtelten Vergleiche gedacht und berücksichtigt, dass ein grösseres Modell schon durch das Schätzen zusätzlicher Koeffizienten etwas ungenauer wird. Auch er findet im Test bei keinem der sechs Paare einen Vorteil der Raumfahrtaktien (alle p-Werte ab 0.10).</p>
+
+      <h3 class="subhead">Ein auffälliger Wert in der Entwicklung</h3>
+      <p>Im Entwicklungszeitraum war bei Moirai mit gleitendem Fenster die Raumfahrtvariante um 0.03 Prozentpunkte genauer, mit einem p-Wert von 0.013. Für sich allein gälte das als signifikant.</p>
+      <p>Wir haben aber sechs Vergleiche gemacht. Bei sechs Tests auf dem 5-Prozent-Niveau liegt die Chance, mindestens einen zufällig signifikanten zu finden, bei bis zu 26 Prozent. Die Holm-Korrektur berücksichtigt das und vergrössert die p-Werte. Danach liegt dieser Wert bei 0.08 und ist nicht mehr signifikant. Im Test ist der Vorteil verschwunden, die Raumfahrtvariante ist dort sogar leicht schlechter. Ohne die Korrektur hätten wir einen Effekt gemeldet, der sich im Test nicht bestätigt.</p>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="section" id="richtung" aria-labelledby="h-richtung">
+    <div class="prose">
+      <p class="section__kicker">Die Richtung</p>
+      <h2 id="h-richtung">Auch die Richtung trifft kein Modell besser als Raten</h2>
+      <p>Vielleicht liegt ein Modell beim Betrag daneben, trifft aber wenigstens die Richtung. Das messen wir mit der Balanced Accuracy. Sie ist der Mittelwert der Trefferquoten für Auf- und Abwärtstage, reines Raten ergibt 50 Prozent. Als zusätzliche Vergleichsregel dient Majority Direction. Sie sagt immer die Richtung voraus, die im Trainingsfenster häufiger war.</p>
+    </div>
+
+    <figure class="figure figure--wide" id="fig-ba">
+      <h3 class="figure__title">Fast alle Modelle liegen im Bereich von Raten</h3>
+      <p class="figure__sub">Balanced Accuracy in Prozent. Der graue Bereich zeigt, wie weit reines Raten zufällig von 50 Prozent abweichen kann</p>
+      <div class="legend" aria-hidden="true"><span><span class="key key--market"></span>Market</span><span><span class="key key--space"></span>Market + Space</span><span><span class="key key--base"></span>nur Rocket Lab</span></div>
+      <div class="chart" data-chart="ba" role="img" aria-label="Punktdiagramm in zwei Feldern, Entwicklung und Test. Fast alle Werte liegen im grauen Zufallsbereich um 50 Prozent. Moirai mit Market plus Space und wachsendem Fenster liegt im Test mit 42.6 Prozent knapp darunter."></div>
+      <figcaption>Der Zufallsbereich beträgt 50 ± 4.0 Prozentpunkte in der Entwicklung (595 Tage) und 50 ± 7.1 im Test (188 Tage). Zero Return sagt nie «steigt» und hat deshalb per Definition 50 Prozent.</figcaption>
+      <details class="table-view"><summary>Zahlen zur Grafik</summary><div data-table="ba"></div></details>
+    </figure>
+
+    <div class="prose">
+      <p>Fast alle Werte liegen im Zufallsbereich. Einzig Moirai mit Market + Space und wachsendem Fenster liegt im Test knapp darunter, also schlechter als Raten. Moirai mit Market war in der Entwicklung mit 51.2 Prozent das beste Modell, im Test mit 43.6 Prozent eines der schlechtesten. Eine stabile Fähigkeit, die Richtung vorherzusagen, zeigt kein Modell.</p>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="section" id="fazit" aria-labelledby="h-fazit">
+    <div class="prose">
+      <p class="section__kicker">Fazit</p>
+      <h2 id="h-fazit">Unsere Antwort auf die Forschungsfrage</h2>
+      <p class="answer">In unseren Daten verbessern die vergangenen Returns von Redwire, Planet Labs, Intuitive Machines und AST SpaceMobile die Prognose des nächsten Tagesreturns von Rocket Lab nicht messbar. Das gilt für alle drei Modelle, beide Fenster und den Testzeitraum. Falls es einen Vorteil gibt, ist er klein: mit wachsendem Fenster höchstens gut 1 Prozent des Fehlers der Prognose null.</p>
+      <p>Die Raumfahrtaktien bewegen sich am selben Tag stark mit Rocket Lab. Ihre Returns vom Vortag enthalten aber keine nachweisbare zusätzliche Information über den nächsten Return von Rocket Lab. Darauf deuten die Kreuzkorrelationen und die Granger-Tests im Entwicklungszeitraum hin, und auch der Diebold-Mariano-Test und der Clark-West-Test finden im Testzeitraum keinen Vorteil. Kein Modell ist signifikant besser als die Prognose null, und bei der Richtung liegen fast alle Modelle im Bereich von Raten.</p>
+      <p>Das Ergebnis passt zur Effizienzmarkthypothese. Wenn öffentlich bekannte Kurse von gestern den Return von heute vorhersagen würden, würde der Markt diese Information schnell einpreisen. Beweisen können unsere Daten das nicht. Offen ist, ob sich die Schwankungsstärke von Rocket Lab vorhersagen lässt, denn die quadrierten Returns sind autokorreliert. Das haben wir nicht untersucht.</p>
+
+      <h3 class="subhead">Grenzen</h3>
+      <ul class="limits">
+        <li>Wir haben eine Aktie, einen Horizont von einem Tag und gut dreieinhalb Jahre Daten untersucht. Über längere Horizonte oder Intraday-Daten sagt das Ergebnis nichts.</li>
+        <li>188 Testtage sind wenig. Einen sehr kleinen Vorteil könnten wir damit nicht nachweisen. Nicht signifikant heisst deshalb nicht, dass es gar keinen Effekt gibt.</li>
+        <li>Als Eingaben dienen nur die Tagesreturns der Vortage. Handelsvolumen, Nachrichten oder Intraday-Kurse haben wir nicht verwendet. Ein Vorlauf, der nur dort sichtbar wäre, bliebe uns verborgen.</li>
+        <li>Die Auswahl der Raumfahrtaktien beruht auf heutigem Wissen. Firmen, die es nicht mehr gibt, fehlen (Survivorship Bias).</li>
+        <li>Ob Daten aus unserem Zeitraum im Vortraining von Moirai vorkamen, wissen wir nicht. Der Trainingsdatensatz wurde Anfang 2024 veröffentlicht, der Testzeitraum liegt danach.</li>
+        <li>Wir bewerten nur Prognosefehler, keine Handelsstrategie mit Transaktionskosten.</li>
+      </ul>
+
+
+      <ol class="footnotes" aria-labelledby="fn-label">
+        <li id="fn-p"><span id="fn-label" class="visually-hidden">Fussnote</span>Ein p-Wert gibt an, wie wahrscheinlich ein mindestens so deutliches Ergebnis wäre, wenn es in Wahrheit keinen Zusammenhang gäbe. Werte unter 0.05 gelten üblicherweise als Hinweis auf einen echten Effekt. <a href="#fnref-p" aria-label="Zurück zum Text">↩</a></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="section" id="erfahrungen" aria-labelledby="h-erfahrungen">
+    <div class="prose">
+      <p class="section__kicker">Erfahrungen</p>
+      <h2 id="h-erfahrungen">Was wir gelernt haben</h2>
+      <p><strong>Eine einfache Vergleichsregel gehört von Anfang an dazu.</strong> Wir hatten erwartet, dass wenigstens ein Modell knapp besser ist als die Prognose null. Erst der direkte Vergleich hat gezeigt, wie schwer diese Messlatte bei Aktienreturns ist.</p>
+      <p><strong>Ein kleiner p-Wert ist noch kein Effekt.</strong> Im Entwicklungszeitraum sah Moirai mit Raumfahrtdaten signifikant besser aus. Ohne Holm-Korrektur und ohne zurückgehaltenen Testzeitraum hätten wir einen Effekt gemeldet, der sich nicht bestätigt hat.</p>
+      <p><strong>Ein grösseres Modell ist nicht automatisch besser.</strong> Moirai wurde auf Milliarden von Beobachtungen vortrainiert und war trotzdem unser schlechtestes Modell. Es überträgt Muster aus anderen Zeitreihen auf Aktienreturns, bei denen der Vortag praktisch nichts über heute verrät.</p>
+      <p><strong>Ein Börsenkürzel ist nicht immer dieselbe Firma.</strong> Hinter LUNR stand bis Februar 2023 eine Mantelgesellschaft. Ihre Kurse sahen aus wie normale Daten. Man muss wissen, was hinter einer Zeitreihe steckt, bevor man sie modelliert.</p>
+      <p><strong>Reproduzierbar wird ein Ergebnis nicht von selbst.</strong> Yahoo Finance passt die bereinigten Kurse rückwirkend an, und Moirai zieht zufällige Stichproben. Erst mit gespeicherten Rohdaten, festen Startwerten und einer fixierten Modellversion liefert jeder Durchlauf des Notebooks exakt dieselben Prognosen.</p>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="section appendix" id="methodik" aria-labelledby="h-methodik">
+    <div class="prose">
+      <p class="section__kicker">Anhang</p>
+      <h2 id="h-methodik">Methodik für Interessierte</h2>
+      <p>Die folgenden Abschnitte richten sich an Leserinnen und Leser, die es genauer wissen wollen. Die vollständige Analyse mit allen Tabellen und Grafiken steht im <a href="notebooks/rklb_space_forecasting.html">ausgeführten Jupyter Notebook</a>, der Code im Ordner <code>src/rklb</code> des Projekts. Wie man alles ausführt, steht im <a href="https://github.com/Quariu/rklb-space-forecasting-blog/blob/main/PROJEKT-README.md">README</a>.</p>
+
+      <details class="deep deep--appendix">
+        <summary>Daten und Aufbereitung</summary>
+        <div class="deep__body">
+          <p>Die Tageskurse stammen von Yahoo Finance und wurden am 15. Oktober 2026 mit der Python-Bibliothek <code>yfinance</code> heruntergeladen. Wir verwenden den bereinigten Schlusskurs (Adjusted Close), der Dividenden und Aktiensplits berücksichtigt. Weil Yahoo diese Werte rückwirkend anpasst, liegen die verwendeten Rohdaten unverändert im Projektordner.</p>
+          <p>Im Analysezeitraum haben alle sieben Titel dieselben 910 Handelstage (inklusive 14. Februar 2023 für den ersten Return). Es gibt keine doppelten Daten, keine fehlenden und keine ungültigen Kurse. Wir mussten nichts auffüllen oder entfernen.</p>
+          <p>Die Analyse beginnt mit dem Return vom 14. auf den 15. Februar 2023. Bis zum 13. Februar 2023 stand hinter dem Kürzel LUNR noch die Mantelgesellschaft Inflection Point Acquisition Corp. Ihr Kurs lag zwischen 9.11 und 10.49 Dollar, und an 107 von 311 Handelstagen wurde keine einzige Aktie gehandelt. Am 13. Februar 2023 wurde die Fusion abgeschlossen, seit dem 14. Februar wird Intuitive Machines unter LUNR gehandelt (Intuitive Machines, 2023). Extreme Tage wie die Kurssprünge nach der Fusion sind echte Kurse und bleiben in den Daten.</p>
+        </div>
+      </details>
+
+      <details class="deep deep--appendix">
+        <summary>Stationarität und die Wahl der Returns</summary>
+        <div class="deep__body">
+          <p>Viele Zeitreihenmodelle setzen voraus, dass sich Mittelwert und Streuung einer Reihe über die Zeit nicht verschieben (Stationarität). Bei den logarithmierten Kursen verwirft der ADF-Test die Hypothese einer Einheitswurzel bei keinem Titel (alle p ≥ 0.14), und der KPSS-Test verwirft die Stationarität überall. Die Kurse sind nicht stationär. Bei den Log-Returns ist es umgekehrt. ADF verwirft überall deutlich, KPSS nur bei Planet Labs knapp (p = 0.02). In beiden Hälften des Entwicklungszeitraums getrennt getestet verschwindet auch dieser Befund.</p>
+          <p>Der Mittelwert der Returns ist stabil, die Streuung nicht. Die Standardabweichung von Rocket Lab stieg von 3.9 Prozent pro Tag im Jahr 2023 über 4.6 auf 5.5 Prozent im Jahr 2025, im Testzeitraum lag sie bei 5.9 Prozent. Deshalb vergleichen wir ein wachsendes mit einem kurzen gleitenden Fenster.</p>
+          <p>Ein zweites Differenzieren der Returns haben wir verworfen. Es erzeugt eine künstliche Autokorrelation. Bei Rocket Lab springt sie bei Lag 1 von −0.008 auf −0.51 (Überdifferenzierung).</p>
+        </div>
+      </details>
+
+      <details class="deep deep--appendix">
+        <summary>Die Modelle im Detail</summary>
+        <div class="deep__body">
+          <p><strong>VAR.</strong> Ein vektorautoregressives Modell (Sims, 1980) beschreibt jede Reihe als lineare Funktion der verzögerten Werte aller Reihen. An jedem Prognosetag wählt das Akaike-Informationskriterium (AIC) zwischen Ordnung 0 (nur Konstante, also der Mittelwert im Trainingsfenster) und Ordnung 1 (zusätzlich die Returns vom Vortag). Mehr als einen Lag lassen wir nicht zu, weil ein VAR(2) mit sieben Reihen und 42 Tagen sonst 105 Koeffizienten aus 40 Beobachtungen schätzen müsste. Mit wachsendem Fenster wählte der AIC an allen 595 Entwicklungstagen Ordnung 0, in beiden Varianten. Im gleitenden Fenster mit Raumfahrtdaten führte eine Ordnung 1 am 6. Juni 2025 zu einer extremen Fehlprognose (Log-Return −0.38, tatsächlich +0.09).</p>
+          <p><strong>XGBoost.</strong> Gradient Boosting mit Entscheidungsbäumen (Chen &amp; Guestrin, 2016) auf den Returns aller Eingabetitel vom Vortag. Die wenigen Einstellungen haben wir nur auf den Entwicklungsprognosen bis zum 15. Mai 2025 (438 der 595) und nur mit der Variante Market gewählt. Am besten schnitt die einfachste Kombination ab, 50 Bäume mit je einer einzigen Verzweigung.</p>
+          <p><strong>Moirai.</strong> Moirai 1.1-R small (Woo et al., 2024) ist ein vortrainiertes Transformer-Modell, das wir ohne weiteres Training verwenden. Der Kontext umfasst beim wachsenden Fenster höchstens die letzten 512 Tage, beim gleitenden die letzten 42. Die Modellversion ist auf eine feste Revision fixiert.</p>
+          <p><strong>Baselines.</strong> Zero Return prognostiziert immer 0. Majority Direction prognostiziert die häufigere Richtung im Trainingsfenster und wird nur mit Richtungsmetriken bewertet.</p>
+        </div>
+      </details>
+
+      <details class="deep deep--appendix">
+        <summary>Walk-forward-Validierung und Data Leakage</summary>
+        <div class="deep__body">
+          <p>Für jeden Prognosetag t wird ein neues Modell ausschliesslich mit Returns vor t trainiert. Danach rückt das Verfahren einen Tag weiter. Das wachsende Fenster wächst von 126 auf 908 Tage, das gleitende umfasst immer 42 Tage. Im Entwicklungszeitraum haben wir zusätzlich gleitende Fenster von 21 bis 126 Tagen verglichen. Längere Fenster waren fast immer genauer, weil die Prognosen ruhiger werden, aber keines war besser als die Prognose null oder als das wachsende Fenster. Wir bleiben bei 42 Tagen, weil das gleitende Fenster prüfen soll, ob ein Modell, das sich schnell an neue Marktphasen anpasst, von den Raumfahrtaktien profitiert. Unit-Tests im Projekt prüfen, dass kein Trainingsfenster den Prognosetag oder spätere Tage enthält.</p>
+          <table class="mini">
+            <caption>Zeitliche Aufteilung</caption>
+            <thead><tr><th scope="col">Abschnitt</th><th scope="col">Zeitraum</th><th scope="col" class="num">Handelstage</th><th scope="col">Verwendung</th></tr></thead>
+            <tbody>
+              <tr><td>Starthistorie</td><td>15.02.2023 bis 16.08.2023</td><td class="num">126</td><td>nur Training</td></tr>
+              <tr><td>Entwicklung</td><td>17.08.2023 bis 30.12.2025</td><td class="num">595</td><td>Analyse und Modellwahl</td></tr>
+              <tr><td>Test</td><td>31.12.2025 bis 30.09.2026</td><td class="num">188</td><td>finale Auswertung</td></tr>
+            </tbody>
+          </table>
+          <p>Eine Einschränkung bleibt. In der explorativen Analyse haben wir den ganzen Kursverlauf inklusive Testzeitraum angeschaut. Alle Kennzahlen und Entscheidungen beruhen auf den Entwicklungsdaten. Einen Einfluss des Gesehenen auf unsere Erwartungen können wir aber nicht ganz ausschliessen.</p>
+        </div>
+      </details>
+
+      <details class="deep deep--appendix">
+        <summary>Die Metriken MAE, RMSE, Directional Accuracy, Balanced Accuracy und Macro F1</summary>
+        <div class="deep__body">
+          <p><strong>MAE</strong> (Hauptmetrik) ist der Mittelwert der absoluten Fehler. <strong>RMSE</strong> ist die Wurzel aus dem mittleren quadrierten Fehler und bestraft grosse Fehler stärker. Weil wenige Extremtage die RMSE stark nach oben ziehen, verwenden wir die MAE als Hauptmetrik. Die 40 Tage mit den grössten Bewegungen (5 Prozent aller Prognosetage, mindestens 10.5 Prozent Log-Return) verursachen 17 bis 19 Prozent des gesamten absoluten Fehlers. An diesen Tagen lagen alle Modelle im Schnitt fast 14 Prozentpunkte daneben, genauso weit wie die Prognose null.</p>
+          <p>Für die Richtung gilt ein Return als «hoch», wenn er grösser als 0 ist. <strong>Directional Accuracy</strong> ist der Anteil richtiger Richtungen. <strong>Balanced Accuracy</strong> ist der Mittelwert der Trefferquoten für Auf- und Abwärtstage, Raten ergibt 50 Prozent. <strong>Macro F1</strong> kombiniert Präzision und Trefferquote beider Richtungen.</p>
+          <div data-table="metrics"></div>
+        </div>
+      </details>
+
+      <details class="deep deep--appendix">
+        <summary>Diebold-Mariano-Test, Clark-West-Test und Holm-Korrektur</summary>
+        <div class="deep__body">
+          <p>Für jeden Prognosetag berechnen wir die Differenz der absoluten Fehler <span class="formula">d<sub>t</sub> = |e<sub>t</sub><sup>Space</sup>| − |e<sub>t</sub><sup>Market</sup>|</span>. Der Diebold-Mariano-Test (Diebold &amp; Mariano, 1995) prüft, ob der Mittelwert von d null ist. Weil aufeinanderfolgende Differenzen zusammenhängen können, schätzen wir die Varianz mit Newey-West-Gewichten (Newey &amp; West, 1987). Die Teststatistik ist näherungsweise standardnormalverteilt, der p-Wert zweiseitig.</p>
+          <p>Die Holm-Korrektur (Holm, 1979) sortiert die sechs p-Werte aufsteigend und multipliziert den kleinsten mit 6, den zweitkleinsten mit 5 und so weiter (begrenzt auf 1 und monoton gehalten). Im Test landen alle korrigierten p-Werte bei 1, weil schon der kleinste unkorrigierte p-Wert (0.34) mal 6 über 1 liegt.</p>
+          <p>Ergänzend haben wir den Clark-West-Test gerechnet (Clark &amp; West, 2007). Er vergleicht quadrierte Fehler und zieht beim grösseren Modell den Anteil ab, der nur vom Schätzen zusätzlicher Koeffizienten kommt. Der Test ist einseitig. Diese Begründung passt auf VAR und XGBoost. Moirai schätzt aus unseren Daten keine Koeffizienten, sondern bekommt mit Market + Space nur mehr Reihen als Kontext. Bei Moirai ist der Test deshalb nur eine Näherung, und seine Korrektur begünstigt dort eher Market + Space. Im Test liegen seine p-Werte zwischen 0.10 und 0.29, nach Holm bei 0.61. Ausserdem haben wir jeden Modelllauf mit dem Diebold-Mariano-Test gegen die Prognose null verglichen. Kein Lauf ist signifikant besser, alle vier Moirai-Läufe sind auch nach Holm signifikant schlechter.</p>
+        </div>
+      </details>
+
+      <details class="deep deep--appendix">
+        <summary>Abweichungen vom ursprünglichen Projektantrag</summary>
+        <div class="deep__body">
+          <table class="mini">
+            <caption>Projektantrag und Umsetzung</caption>
+            <thead><tr><th scope="col">Geplant</th><th scope="col">Umgesetzt</th><th scope="col">Grund</th></tr></thead>
+            <tbody>
+              <tr><td>Daten von QuantConnect</td><td>Yahoo Finance über yfinance</td><td>Der Export von QuantConnect-Daten für die lokale Auswertung ist lizenzpflichtig.</td></tr>
+              <tr><td>Eröffnungs-, Höchst-, Tiefst-, Schlusskurs und Volumen</td><td>nur bereinigte Schlusskurse</td><td>Ziel ist der Return von Schlusskurs zu Schlusskurs, die Modelle verwenden nur Returns.</td></tr>
+              <tr><td>Aufteilung 60/20/20</td><td>Walk-forward in der Entwicklung, letzte 20 Prozent als Test</td><td>Mit täglichem Neutraining wird jeder Tag genau einmal prognostiziert.</td></tr>
+              <tr><td>kein Startdatum festgelegt</td><td>Analyse ab 15. Februar 2023</td><td>Vorher gehörten die LUNR-Kurse zur Mantelgesellschaft und nicht zu einer Raumfahrtfirma.</td></tr>
+              <tr><td>optionaler Backtest einer Handelsstrategie</td><td>nicht umgesetzt</td><td>Kein Modell ist besser als die Baselines.</td></tr>
+              <tr><td>MAE, RMSE, Directional Accuracy, Macro F1</td><td>zusätzlich Balanced Accuracy, Diebold-Mariano- und Clark-West-Test, Holm-Korrektur, zwei Fenster</td><td>um die Forschungsfrage statistisch zu prüfen</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="deep deep--appendix">
+        <summary>Reproduzierbarkeit</summary>
+        <div class="deep__body">
+          <p>Die Rohdaten, alle gespeicherten Prognosen und der Code liegen im Projektordner. Das Notebook trainiert alle Modelle bei jedem Durchlauf neu und erzeugt dieselben Prognosen. Die Berechnungen stehen im Python-Paket <code>src/rklb</code> und sind mit Unit-Tests geprüft. Zufallsgeneratoren haben feste Startwerte, Moirai eine feste Modellrevision.</p>
+          <p>Sämtliche Grafiken dieses Artikels werden im Browser aus einer Datendatei gezeichnet. Diese Datei erzeugt das Skript <code>blog/scripts/build_data.py</code> direkt aus den Rohdaten und den gespeicherten Prognosen, ohne Modelle neu zu schätzen. Die Zahlen im Text stammen aus dem Notebook. Zusätzlich direkt aus denselben Rohdaten berechnet sind nur die Kursveränderungen aller Titel am 21. und 22. Januar 2025 und die Wertentwicklung bis September 2026 in der zweiten Grafik.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="section sources" id="quellen" aria-labelledby="h-quellen">
+    <div class="prose">
+      <h2 id="h-quellen">Quellen</h2>
+      <h3>Daten und Modellgewichte</h3>
+      <ul class="refs">
+        <li>Yahoo Finance. Tägliche Kurse von RKLB, RDW, PL, LUNR, ASTS, SPY und QQQ, abgerufen am 15. Oktober 2026 mit der Python-Bibliothek yfinance 1.7.0. <a href="https://finance.yahoo.com/">finance.yahoo.com</a>, <a href="https://pypi.org/project/yfinance/">pypi.org/project/yfinance</a></li>
+        <li>Intuitive Machines, Inc. (2023). Current Report (Form 8-K/A) zum Abschluss der Fusion mit Inflection Point Acquisition Corp. am 13. Februar 2023. U.S. Securities and Exchange Commission. <a href="https://www.sec.gov/Archives/edgar/data/1844452/000121390023011809/ea173674-8ka1_intuitive.htm">sec.gov</a></li>
+        <li>Salesforce AI Research. Moirai 1.1-R small, vortrainierte Gewichte, Revision 0c24ab9. <a href="https://huggingface.co/Salesforce/moirai-1.1-R-small">huggingface.co/Salesforce/moirai-1.1-R-small</a></li>
+      </ul>
+      <h3>Literatur</h3>
+      <ul class="refs">
+        <li>Akaike, H. (1974). A new look at the statistical model identification. <i>IEEE Transactions on Automatic Control</i>, 19(6), 716–723. <a href="https://doi.org/10.1109/TAC.1974.1100705">doi.org/10.1109/TAC.1974.1100705</a></li>
+        <li>Chen, T. &amp; Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. <i>Proceedings of KDD 2016</i>, 785–794. <a href="https://doi.org/10.1145/2939672.2939785">doi.org/10.1145/2939672.2939785</a></li>
+        <li>Clark, T. E. &amp; West, K. D. (2007). Approximately normal tests for equal predictive accuracy in nested models. <i>Journal of Econometrics</i>, 138(1), 291–311. <a href="https://doi.org/10.1016/j.jeconom.2006.05.023">doi.org/10.1016/j.jeconom.2006.05.023</a></li>
+        <li>Dickey, D. A. &amp; Fuller, W. A. (1979). Distribution of the Estimators for Autoregressive Time Series with a Unit Root. <i>Journal of the American Statistical Association</i>, 74(366), 427–431. <a href="https://doi.org/10.1080/01621459.1979.10482531">doi.org/10.1080/01621459.1979.10482531</a></li>
+        <li>Diebold, F. X. &amp; Mariano, R. S. (1995). Comparing Predictive Accuracy. <i>Journal of Business &amp; Economic Statistics</i>, 13(3), 253–263. <a href="https://doi.org/10.1080/07350015.1995.10524599">doi.org/10.1080/07350015.1995.10524599</a></li>
+        <li>Fama, E. F. (1970). Efficient Capital Markets: A Review of Theory and Empirical Work. <i>The Journal of Finance</i>, 25(2), 383–417. <a href="https://doi.org/10.2307/2325486">doi.org/10.2307/2325486</a></li>
+        <li>Granger, C. W. J. (1969). Investigating Causal Relations by Econometric Models and Cross-spectral Methods. <i>Econometrica</i>, 37(3), 424–438. <a href="https://doi.org/10.2307/1912791">doi.org/10.2307/1912791</a></li>
+        <li>Holm, S. (1979). A Simple Sequentially Rejective Multiple Test Procedure. <i>Scandinavian Journal of Statistics</i>, 6(2), 65–70. <a href="https://www.jstor.org/stable/4615733">jstor.org/stable/4615733</a></li>
+        <li>Kwiatkowski, D., Phillips, P. C. B., Schmidt, P. &amp; Shin, Y. (1992). Testing the null hypothesis of stationarity against the alternative of a unit root. <i>Journal of Econometrics</i>, 54(1–3), 159–178. <a href="https://doi.org/10.1016/0304-4076(92)90104-Y">doi.org/10.1016/0304-4076(92)90104-Y</a></li>
+        <li>Ljung, G. M. &amp; Box, G. E. P. (1978). On a Measure of Lack of Fit in Time Series Models. <i>Biometrika</i>, 65(2), 297–303. <a href="https://doi.org/10.1093/biomet/65.2.297">doi.org/10.1093/biomet/65.2.297</a></li>
+        <li>Newey, W. K. &amp; West, K. D. (1987). A Simple, Positive Semi-Definite, Heteroskedasticity and Autocorrelation Consistent Covariance Matrix. <i>Econometrica</i>, 55(3), 703–708. <a href="https://doi.org/10.2307/1913610">doi.org/10.2307/1913610</a></li>
+        <li>Sims, C. A. (1980). Macroeconomics and Reality. <i>Econometrica</i>, 48(1), 1–48. <a href="https://doi.org/10.2307/1912017">doi.org/10.2307/1912017</a></li>
+        <li>Woo, G., Liu, C., Kumar, A., Xiong, C., Savarese, S. &amp; Sahoo, D. (2024). Unified Training of Universal Time Series Forecasting Transformers. <i>Proceedings of ICML 2024</i>. <a href="https://arxiv.org/abs/2402.02592">arxiv.org/abs/2402.02592</a></li>
+      </ul>
+    </div>
+  </section>
+
+</article>
+</main>
+
+<footer class="footer">
+  <div class="prose">
+    <p>Livio Prosdocimo und Elias Bertschinger, BSc Data Science, Fachhochschule Nordwestschweiz FHNW. Projekt im Modul Time Series Analysis Challenge, Herbstsemester 2026.</p>
+    <p class="footer__links"><a href="notebooks/rklb_space_forecasting.html">Notebook</a> <a href="https://github.com/Quariu/rklb-space-forecasting-blog/blob/main/PROJEKT-README.md">README</a> <a href="docs/proposal.pdf">Projektantrag</a> <a href="presentation/presentation.pdf">Präsentation</a> <a href="#text">Nach oben</a></p>
+  </div>
+</footer>
+
+<div class="tooltip" role="tooltip" id="tooltip" hidden></div>
+</body>
+</html>
